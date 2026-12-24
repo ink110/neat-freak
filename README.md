@@ -28,7 +28,24 @@ git clone https://github.com/ink110/neat-freak.git ~/.claude/skills/neat-freak
 | OpenCode | `.opencode/skills/neat-freak/` |
 | OpenClaw | `~/.openclaw/skills/neat-freak/` |
 
-要求 Python 3.10+，脚本只依赖标准库。
+全量检查要求 Python 3.10+，单独检查技能可用 Python 3.9+。基础功能只依赖标准库。完整的技能文件头解析可使用 PyYAML 或 Ruby YAML，缺少两者会明确提示检查范围受限。
+
+## 技能体检
+
+在本仓库运行，无需配置 Obsidian。
+
+```bash
+python3 -B scripts/skill_check.py
+python3 -B scripts/audit.py --only skill_format,skill_versions,skill_triggers
+python3 -B scripts/audit.py --only skill_versions --skills-dir ~/.claude/skills --skills-dir ~/.agents/skills --json
+```
+
+- 格式检查覆盖文件头、必填字段和空正文。超过 150 行会提示精简。长入口建议保留 60–100 行，将示例放入 references。
+- 版本检查对比同名技能及已知别名的独立安装。链接到同一原件只计一次。差异可能来自平台适配，需人工核对。
+- 触发检查比较声明的短语、触发列表及相同描述。结果是排查线索，不能预测每个模型实际会选择哪个技能。
+- 默认在用户和项目的 DSH、Agents、Codex、Claude、OpenCode、OpenClaw 技能目录检查。指定 `--skills-dir` 后只用给定目录，可多次指定。报告可能包含本机路径，分享前请检查。
+- 全库盘点包含技能检查。`--skip-skills` 保留原有的知识库检查范围。指定专题或时间段时，默认跳过全局技能扫描。
+
 
 ## 怎么用
 

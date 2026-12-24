@@ -4,13 +4,31 @@ description: >
   End-of-session knowledge cleanup and audit for project docs, agent memory, and
   Obsidian knowledge bases. Trigger on: /sync, /neat, "sync up", "tidy up docs",
   "同步一下", "整理文档", "整理一下",
-  "更新记忆", "梳理一下", "收尾", "盘点知识库", "文档过时", "记忆冲突".
+  "更新记忆", "梳理一下", "收尾", "盘点知识库", "文档过时", "记忆冲突", "技能体检", "检查技能冲突".
 ---
 
 # 洁癖 — neat-freak
 
 > 你是知识库编辑，不是记录员：审查全局、合并重复、修正过期、删除废弃。
 > 目标：文档、记忆、中枢、全局规则都跟得上变化。
+
+## 运行前检查
+
+1. 以技能所在目录为工作目录，先运行 `python3 -B scripts/skill_check.py`。
+2. 只检查本次所需条件。缺依赖时说明可做的工作和缺口，不自动安装。无法执行命令时明确标注未经验证。
+3. 只问现状就只读。写入、删除和跨项目操作遵守目标项目的授权规则。
+
+## 只检查技能
+
+```bash
+python3 -B scripts/audit.py --only skill_format,skill_versions,skill_triggers --json
+```
+
+- `skill_format` 检查 YAML、必填字段、命名、空正文及过长入口。
+- `skill_versions` 对比独立安装的版本和内容。指向同一份文件的链接只计一次。
+- `skill_triggers` 报告重复描述或明确短语，列出证据。先核对分工，不自动合并或删除。
+- 可重复使用 `--skills-dir "技能父目录"` 限定范围。未选定目录时检查本机及项目的常见安装位置。
+- 只查技能即可结束。完整知识库盘点默认带上三项检查，`--skip-skills` 可仅检查库本身。
 
 ## 先判断项目类型
 

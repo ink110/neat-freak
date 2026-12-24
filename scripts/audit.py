@@ -24,6 +24,9 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+import skill_audit
+
 
 def default_vault() -> str:
     """解析库根：~/.config/tome/config.json 的 obsidian.vault，其次 INK_VAULT，再其次 --vault。"""
@@ -775,7 +778,16 @@ class Audit:
             self.included_topics.add(name)
             self.check_topic(name)
 
-    def run(self):
+    def run(self, skill_checks=None, skills_only=False):
+        if not skills_only:
+            self.audit_vault()
+        for name, report in (skill_checks or {}).items():
+            for issue in report["issues"]:
+                severity = "warning" if issue["level"] == "warn" else issue["level"]
+                self.add(name.upper(), severity, "", issue["msg"])
+        return self.report(skill_checks, skills_only)
+
+    def audit_vault(self):
         self.walk()
         self.check_top_level()
         self.check_topics()
@@ -783,12 +795,14 @@ class Audit:
         self.check_content()
         self.check_memory()
         self.check_schema()
-        # summary
+
+    def report(self, skill_checks, skills_only):
         self.findings.sort(key=lambda x: (SEVERITY_ORDER[x["severity"]], x["code"], x["path"]))
         counts = Counter(f["severity"] for f in self.findings)
         code_counts = Counter(f["code"] for f in self.findings)
         return {
-            "vault": self.vault,
+            "vault": None if skills_only else self.vault,
+            "skill_checks": skill_checks or {},
             "generated_at": datetime.now().isoformat(timespec="seconds"),
             "scope": {"topic": self.topic_filter, "since_days": self.since_days},
             "summary": {
@@ -809,7 +823,11 @@ class Audit:
 def human_report(result):
     s = result["summary"]
     lines = []
-    lines.append(f"# 知识库盘点 · {result['vault']}")
+    lines.append(f"# 知识库盘点 · {result['vault']}" if result["vault"] else "# 技能盘点")
+    for name, data in result.get("skill_checks", {}).items():
+        meta = data["meta"]
+        numbers = ", ".join(f"{k}={v}" for k,v in meta.items() if isinstance(v,(str,int)))
+        lines.append(f"- {name} · {numbers}")
     lines.append(f"> {result['generated_at']} ｜ md {s['md_files']} 篇 ｜ 专题 {s['topics']} 个 ｜ "
                  f"🔴 {s['errors']} ｜ 🟡 {s['warnings']} ｜ 🔵 {s['infos']}")
     if result["scope"].get("topic"):
@@ -818,17 +836,22 @@ def human_report(result):
         lines.append(f"> 范围：最近 {result['scope']['since_days']} 天改动过的专题")
     lines.append("")
 
-    lines.append("## 专题概览")
-    lines.append("| 专题 | 模板 | 语料形态 | 收集稿 | 中枢 | 未登记 |")
-    lines.append("| --- | --- | --- | --- | --- | --- |")
-    for t in result["topics"]:
-        unlisted = len(t.get("coverage", {}).get("unlisted", []))
-        n_md = t["counts"].get("00-收集_md", t["counts"].get("00-收集", 0))
-        lines.append(f"| {t['name']} | {t['type']} | {t.get('corpus_style') or '-'} | "
-                     f"{n_md} | {t.get('hub') or '缺失'} | {unlisted} |")
-    lines.append("")
+    if not result["vault"]:
+        lines.append("仅检查技能，未扫描知识库。")
+    else:
+        lines.append("## 专题概览")
+        lines.append("| 专题 | 模板 | 语料形态 | 收集稿 | 中枢 | 未登记 |")
+        lines.append("| --- | --- | --- | --- | --- | --- |")
+        for t in result["topics"]:
+            unlisted = len(t.get("coverage", {}).get("unlisted", []))
+            n_md = t["counts"].get("00-收集_md", t["counts"].get("00-收集", 0))
+            lines.append(f"| {t['name']} | {t['type']} | {t.get('corpus_style') or '-'} | "
+                         f"{n_md} | {t.get('hub') or '缺失'} | {unlisted} |")
+        lines.append("")
 
     labels = {
+        "SKILL_FORMAT": "技能入口格式", "SKILL_VERSIONS": "技能版本差异",
+        "SKILL_TRIGGERS": "技能触发词重叠",
         "TOPIC_NO_HUB": "中枢缺失", "TOPIC_NO_INDEX": "只有 progress", "HUB_UNLISTED": "中枢未登记",
         "HUB_UNLISTED_EXTERNAL": "外部素材未登记", "HUB_LINK_BROKEN": "中枢断链",
         "HUB_GENERATED_BLOCK_UNBALANCED": "生成块标记不配对", "TRIPLET_MISSING": "三件套缺失",
@@ -881,7 +904,17 @@ def main():
     ap.add_argument("--since", default=None, help="e.g. 7d: only topics touched in the last N days")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--write-report", default=None, help="write JSON report to this path")
+    ap.add_argument("--only", help="Comma-separated skill checks, no vault scan")
+    ap.add_argument("--skills-dir", action="append", help="Skill parent directory, repeatable. Replaces default paths.")
+    ap.add_argument("--skip-skills", action="store_true", help="Keep the original vault-only scope")
     args = ap.parse_args()
+    if args.skip_skills and (args.only or args.skills_dir):
+        ap.error("--skip-skills cannot be combined with --only or --skills-dir")
+    if args.only is not None and (args.topic or args.since):
+        ap.error("--only cannot be combined with --topic or --since")
+    names = list(skill_audit.CHECKS) if args.only is None else [x.strip() for x in args.only.split(",")]
+    if any(x not in skill_audit.CHECKS for x in names):
+        ap.error("Choose from " + ", ".join(skill_audit.CHECKS))
 
     since_days = None
     if args.since:
@@ -890,8 +923,15 @@ def main():
             ap.error("--since expects Nd, e.g. 7d")
         since_days = int(m.group(1))
 
-    audit = Audit(resolve_vault(args.vault), args.topic, since_days)
-    result = audit.run()
+    skills_only = args.only is not None
+    vault = (args.vault or ".") if skills_only else resolve_vault(args.vault)
+    root = Path(vault).expanduser().absolute()
+    audit = Audit(str(root), args.topic, since_days)
+    checks = {}
+    if not args.skip_skills and (skills_only or args.skills_dir or not (args.topic or args.since)):
+        directories = [str(Path(p).expanduser().absolute()) for p in (args.skills_dir or [])]
+        checks = skill_audit.run_checks(root, names, directories)
+    result = audit.run(checks, skills_only)
     if args.write_report:
         with open(args.write_report, "w", encoding="utf-8") as f:
             json.dump(result, f, ensure_ascii=False, indent=2)
