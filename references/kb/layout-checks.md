@@ -1,6 +1,6 @@
 # 知识库结构检查（第 5–6 步）
 
-> 适用于 Obsidian 知识库项目；没有知识库时跳过。
+> 仅在用户要求维护旧版 Ink 编号目录时适用。通用、Ink Node 与自定义目录只按所选规则检查。
 
 ## 第五步：媒体根检查
 
@@ -22,12 +22,12 @@ python3 <skill>/scripts/check_media_root.py --vault "<库根>"
 python3 <skill>/scripts/check_empty_dirs.py --vault "<库根>"
 python3 <skill>/scripts/article_numbering.py --vault "<库根>"
 python3 <skill>/scripts/check_topic_layout.py --vault "<库根>"
-python3 <skill>/scripts/check_meta_hygiene.py --vault "<库根>" --organize --clean --archive-completed
+python3 <skill>/scripts/check_meta_hygiene.py --vault "<库根>"
 ```
 
 规则：
 
-- 空目录直接删；确认没有隐藏文件/占位文件后加 `--delete`。
+- 空目录可能是占位目录。先核实用途和隐藏文件，只有明确要求删除时才使用 `--delete`。
 - `02-topics/<专题>/00-收集/*.md` 的每篇文章都要有序号，且按添加顺序升序。
 - 标题里已有 `001：` / `马云013：` 这类序号时，用**同号前缀**，不要按文件创建时间重排。
 - 视频 / 图文 / 文章笔记统一放 `02-topics/<专题>/00-收集`；不要出现 `30-视频` / `30-图文` / `30-音频` 这类按媒体拆分的笔记目录。

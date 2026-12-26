@@ -1,0 +1,4 @@
+{
+  "required_dirs": ["raw", "wiki"],
+  "required_files": ["index.md"]
+}

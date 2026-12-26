@@ -1,6 +1,6 @@
 # 会话记忆、中枢与全局规则
 
-> neat-freak 每次运行的最后一段固定动作。三类改动都**先汇总成一份清单，ink 确认一次后再写**。
+> 仅用于明确授权的旧版 Ink 记忆与中枢维护。普通知识库检查不扫描会话、修改记忆或写入全局规则。
 
 ## 1. 会话记忆
 
@@ -83,7 +83,7 @@ python3 <skill>/scripts/hub_gaps.py --vault "<库根>"
 需要完整盘点（断链、三件套、frontmatter、标签）时再跑：
 
 ```bash
-python3 <skill>/scripts/audit.py --vault "<库根>"
+python3 <skill>/scripts/audit.py --vault "<库根>" --profile ink-legacy
 ```
 
 处置规则：

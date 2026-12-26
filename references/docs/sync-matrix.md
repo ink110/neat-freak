@@ -13,9 +13,9 @@
 | 改用户流程 | user flow 文档、README 示例、handoff | 外部可见的行为变化 |
 | 新增大特性（跨多文件） | 以上全部 + architecture 新章节 + handoff 已完成清单 | 必须写架构层面怎么工作 |
 | 改术语 / 命名约定 | glossary + 全局搜索替换 | 一处改，全文改 |
-| 改媒体存储 / 素材根 | config `media.local_root` / `media.link_prefix`、tome / tome-wechat / tome-clip / lecture SKILL、README | 所有媒体必须在库根 `04-eagle-cache/`；禁止专题内 `assets/` / `attachments/` |
-| 新增 / 整理文章 | `02-topics/<专题>/00-收集` 文件名序号、`index.md` wikilinks、其他笔记引用 | 所有媒体笔记统一 `00-收集`；序号按添加顺序升序；已有标题内序号用同号前缀；不建 `30-视频` / `30-图文` |
-| 新增过程产物 / 报告 | `02-topics/<专题>/_meta/`、`00-收集` 只留编号文章 | progress / reports / scripts / 项目约定 / manifest 统一进 `_meta/`；过程产物有结果后清理，完成的 progress 归档 |
+| 旧版 Ink 改媒体存储 / 素材根 | config `media.local_root` / `media.link_prefix`、tome / tome-wechat / tome-clip / lecture SKILL、README | 所有媒体必须在库根 `04-eagle-cache/`；禁止专题内 `assets/` / `attachments/` |
+| 旧版 Ink 新增 / 整理文章 | `02-topics/<专题>/00-收集` 文件名序号、`index.md` wikilinks、其他笔记引用 | 所有媒体笔记统一 `00-收集`；序号按添加顺序升序；已有标题内序号用同号前缀；不建 `30-视频` / `30-图文` |
+| 旧版 Ink 新增过程产物 / 报告 | `02-topics/<专题>/_meta/`、`00-收集` 只留编号文章 | progress / reports / scripts / 项目约定 / manifest 统一进 `_meta/`；过程产物有结果后清理，完成的 progress 归档 |
 | 部署 / 基础设施变更 | runbook、deployment 章节 | 运维视角 |
 | 改认证 / 授权方式 | integration-guide、runbook、security 文档 | 所有接入方受影响 |
 | 性能优化（外部可见） | CHANGELOG、architecture（如有取舍说明） | 用户可感知的才写 |
@@ -57,16 +57,6 @@
 
 结构化速查信息（API 速查表、环境变量表、术语表）**必须保持"所见即最新"**——看到不对就改，不要等。
 
-## 知识库媒体根检查
+## 旧版 Ink 附件与专题
 
-- 规则：所有图片 / GIF / 音频 / 视频统一在 `<vault>/04-eagle-cache/`；`01-notes/`、`02-topics/` 下不得有 `assets/`、`attachments/`、局部 `eagle-cache/`。
-- 检查：`python3 <skill>/scripts/check_media_root.py --vault "<库根>"`
-- 发现分叉：先报告清单，按 `media.local_root` 迁移；迁移前备份，不自动删除原文件。
-
-## 空目录与文章序号检查
-
-- 空目录：`python3 <skill>/scripts/check_empty_dirs.py --vault "<库根>"`；确认后加 `--delete`。
-- 文章序号：`python3 <skill>/scripts/article_numbering.py --vault "<库根>"`；`--apply` 改名并同步 wikilink。
-- 顺序：优先用标题里的 `001：` / `马云013：` 序号；没有时按 `index.md` 顺序，再按文件创建时间。
-- 专题布局：`python3 <skill>/scripts/check_topic_layout.py --vault "<库根>"`；视频/图文/文章笔记统一在 `00-收集`，不应有 `30-视频` / `30-图文` / `30-音频`。
-- `_meta` 卫生：`python3 <skill>/scripts/check_meta_hygiene.py --vault "<库根>" --organize --clean --archive-completed`；非内容文件进 `_meta/`，过程产物清理，完成的 progress 归档。
+仅对采用编号目录的旧库参考[布局检查](../kb/layout-checks.md)。其他知识库使用[本库规则](../kb/profiles.md)。

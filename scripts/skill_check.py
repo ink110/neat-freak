@@ -6,8 +6,8 @@ from pathlib import Path
 import sys
 sys.dont_write_bytecode = True
 
-FILES = {"知识库盘点": ["audit.py", "skill_audit.py"],
-         "技能检查": ["audit.py", "skill_audit.py"],
+FILES = {"知识库盘点": ["audit.py", "skill_audit.py", "vault_rules.py"],
+         "技能检查": ["audit.py", "skill_audit.py", "vault_rules.py"],
          "记忆索引": ["build_memory_index.py"],
          "会话盘点": ["scan_sessions.py"],
          "中枢检查": ["hub_gaps.py"],

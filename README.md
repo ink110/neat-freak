@@ -1,113 +1,108 @@
 [![neat-freak · 知识库体检](.github/cover.png)](https://ink110.github.io/ink110/#neat-freak)
 
-**[试用检查清单 ↗](https://ink110.github.io/ink110/#neat-freak)**　·　[检查规则](references/kb/checks.md)　·　[安装](#安装)　·　[Ink 的全部作品](https://ink110.github.io/ink110/)
+**[试试清单 ↗](https://ink110.github.io/ink110/#neat-freak)** · [跑个示例](#先看待办) · [安装](#安装) · [检查规则](references/kb/profiles.md)
 
 # neat-freak
 
-收工前，找出文档、会话记忆和 Obsidian 知识库里需要跟进的问题，带走一份按优先级排列的待办。
+**笔记搬过一次家，哪些链接还在找旧地址？** 用 Neat Freak 检查 Markdown 和 Obsidian 知识库，找出断链和缺图，拿到写明文件名、行号和目标路径的待办。默认在本机检查，保留原来的文件和目录。
 
-*Audit an Obsidian vault or an agent skill library and export a Markdown checklist.*
+*Find broken local links and missing images in a Markdown vault. Export a checklist with file names and line numbers, or audit your agent skills separately.*
+
+<picture>
+  <source media="(max-width: 640px)" srcset=".github/audit-mobile.png">
+  <img src=".github/audit.png" width="100%" alt="同一份模拟库，旧版列出 11 条无关的目录提醒，漏掉了断链。新版只报告 wiki/评审.md 第 3 行找不到 ../raw/访谈.md。">
+</picture>
+
+这组对照来自同一个 Ink Node 模拟库。旧版按另一套目录约定检查，要求补上 3 份专用文件，又把 8 个目录列成例外。1.1 默认只查通用问题。补齐链接指向的笔记后，再查得到 0 条待办。
 
 ## 先看待办
 
-在仓库根目录用 Python 3.10+ 运行。指定一个存放技能的父目录，下面以 Claude Code 为例。
+准备 Python 3.10 或更高版本。仓库里的[演示库](examples/demo)特意留了一条断链，试用时无需打开自己的知识库。
 
 ```bash
-python3 -B scripts/audit.py --only skill_format --skills-dir ~/.claude/skills --tasks
+git clone https://github.com/ink110/neat-freak.git
+cd neat-freak
+python3 -B scripts/audit.py --vault examples/demo --tasks
 ```
 
-`--tasks` 输出可直接粘贴进 GitHub Issue 或 Obsidian 的 Markdown 复选框，列出全部错误和警告。普通提示仍可在完整报告里查看。审计脚本只读，报告可能含本机路径，分享前请先检查。
+可以直接把输出粘贴到 Obsidian 或 GitHub Issue。
 
-## 它解决什么问题
+```markdown
+- [ ] LINK_BROKEN_CONTENT · wiki/评审.md 第 3 行 · 找不到链接目标 ../raw/访谈.md → 从当前笔记所在目录核对相对路径
+```
 
-- 会话里做出的决定散落在对话中，下次开工已经想不起来。
-- README / CLAUDE.md / docs 和代码各说各话。
-- Obsidian 知识库越用越乱：死链、空目录、序号错乱、专题缺中枢页。
-- 记忆越堆越多，互相冲突、过期没人清理。
+看一眼[出错的笔记](examples/demo/wiki/评审.md)和[实际文件](examples/demo/raw/访谈纪要.md)，就能发现两者相差「纪要」两个字。工具会指出问题，修改由你决定。
+
+## 检查自己的知识库
+
+把下面的路径换成你的库根。检查器会索引目录，读取范围内的笔记。请先确认目标项目允许这次扫描。
+
+```bash
+python3 -B scripts/audit.py --vault "/你的知识库" --tasks
+```
+
+| 想检查什么 | 可选参数 |
+| --- | --- |
+| 只查断链、双链和缺图 | 保持默认，不限制目录名称 |
+| 让工具根据目录结构选规则 | `--profile auto` |
+| 检查 Ink Node 的八个目录和三个入口 | `--profile ink-node` |
+| 继续按旧版 Ink 的专题、记忆和中枢约定检查 | `--profile ink-legacy` |
+| 指定自己团队的必需文件和目录 | `--rules examples/team.json`，可复制这份[示例](examples/team.json)修改 |
+| 只报告近七天改过的笔记里的链接问题 | `--since 7d`，仍会索引旧文件名 |
+
+默认只提示识别出的结构，使用 `auto` 时才自动套用目录规则。两种结构共存或无法判断时保持通用模式。[查看规则和适用范围](references/kb/profiles.md)
+
+**检查边界**　支持常见 Markdown 行内文档链接、图片和 Obsidian 双链、嵌入。普通链接按所在目录找文件，其他地方同名的文件不能替代它。跳过常见代码示例和外部网址。不检查网页、文内标题、引用式链接或图片能否解码。
+
+**结果与保存**　不带输出参数时显示摘要。`--tasks` 列出所有错误和警告，`--json` 保留详细记录。需要保存 JSON 才加 `--write-report "报告.json"`，同名文件会保留。退出码 0 可能还有警告，1 表示有错误，2 表示参数、规则或报告路径问题。分享报告前请检查私人路径。
 
 ## 安装
 
-把本仓库放进 Skills 目录即可：
+只在终端运行时无需安装 Skill。若要让助手调用，可将仓库放入对应平台的技能目录。已有同名目录时先核对本地改动。
 
 ```bash
 git clone https://github.com/ink110/neat-freak.git ~/.claude/skills/neat-freak
 ```
 
-或者下载后放到 `~/.claude/skills/neat-freak/`。其他平台对应目录：
-
-| 平台 | 目录 |
+| 平台 | 技能目录 |
 | --- | --- |
 | Claude Code | `~/.claude/skills/neat-freak/` |
 | Codex | `~/.codex/skills/neat-freak/` |
 | OpenCode | `.opencode/skills/neat-freak/` |
 | OpenClaw | `~/.openclaw/skills/neat-freak/` |
 
-全量检查要求 Python 3.10+，单独检查技能可用 Python 3.9+。基础功能只依赖标准库。完整的技能文件头解析可使用 PyYAML 或 Ruby YAML，缺少两者会明确提示检查范围受限。
+安装后试着说「用 Neat Freak 检查这份示例库里的失效链接，列出文件名和行号，只给待办，不改笔记」。
 
 ## 技能体检
 
-在本仓库运行，无需配置 Obsidian。
+单独检查 Skill 时无需 Obsidian。支持 Python 3.9+，完整 YAML 检查可选 PyYAML 或 Ruby YAML。缺少解析器时会提示仅检查基础字段。
 
 ```bash
 python3 -B scripts/skill_check.py
-python3 -B scripts/audit.py --only skill_format,skill_versions,skill_triggers
-python3 -B scripts/audit.py --only skill_versions --skills-dir ~/.claude/skills --skills-dir ~/.agents/skills --json
+python3 -B scripts/audit.py --only skill_format,skill_versions,skill_triggers --skills-dir ~/.claude/skills
 ```
 
-- 格式检查覆盖文件头、必填字段和空正文。超过 150 行会提示精简。长入口建议保留 60–100 行，将示例放入 references。
-- 版本检查对比同名技能及已知别名的独立安装。链接到同一原件只计一次。差异可能来自平台适配，需人工核对。
-- 触发检查比较声明的短语、触发列表及相同描述。结果是排查线索，不能预测每个模型实际会选择哪个技能。
-- 默认在用户和项目的 DSH、Agents、Codex、Claude、OpenCode、OpenClaw 技能目录检查。指定 `--skills-dir` 后只用给定目录，可多次指定。报告可能包含本机路径，分享前请检查。
-- 全库盘点包含技能检查。`--skip-skills` 保留原有的知识库检查范围。指定专题或时间段时，默认跳过全局技能扫描。
+- **格式**　核对文件头、必填字段和空正文。
+- **版本**　比较同名技能的独立安装版本。指向同一原件的链接只计一次。
+- **触发**　列出重复描述和重叠短语供排查，实际选择仍受请求上下文影响。
 
+传入技能的父目录。可重复指定 `--skills-dir`，省略时会搜索用户和项目常见的技能目录。
 
-## 怎么用
+## 从旧版升级
 
-对 Claude 说以下任意一句即可触发：
+默认检查知识库时不再附带扫描个人技能目录。想沿用原来的完整检查，可在仓库目录执行以下命令。
 
-- `/sync`、`/neat`
-- 「同步一下」「整理文档」「收尾」「梳理一下」
-- 「更新记忆」「盘点知识库」「文档过时」「记忆冲突」
-
-技能会先判断项目类型（代码项目 / Obsidian 知识库 / 跨项目），再按对应流程执行。
-
-## 包含什么
-
-```
-SKILL.md                    技能入口与执行流程
-references/
-  overview.md               为什么重要 + 三类知识 / 三种受众
-  workflow.md               盘点、识别变更、修改的详细操作
-  checklist.md              自检清单
-  edge-cases.md             特殊情况
-  summary-template.md       变更摘要模板
-  docs/sync-matrix.md       代码变更 → 文档映射
-  memory/session-memory.md  会话记忆 / 中枢 / 全局规则
-  kb/                       知识库盘点、结构检查、变更矩阵、专题模板
-  platforms/agent-paths.md  各平台记忆与配置路径
-scripts/
-  audit.py                  知识库全量盘点（只读）
-  scan_sessions.py          扫描近期会话中的用户原话
-  build_memory_index.py     生成 03-memory/00-索引.md
-  hub_gaps.py               找中枢页未登记的内容
-  article_numbering.py      文章序号修复
-  check_*.py                空目录 / 媒体根 / 元信息 / 专题布局检查
+```bash
+python3 -B scripts/audit.py --vault "/你的知识库" --profile ink-legacy --include-skills
 ```
 
-## 库根怎么指定
+指定专题 `--topic` 会沿用旧版规则。`--skip-skills` 仍兼容。库根优先使用 `--vault`，其次是 `~/.config/tome/config.json` 的 `obsidian.vault`，最后是 `INK_VAULT`。
 
-脚本按以下顺序解析 Obsidian 库根：
+## 其他用途
 
-1. `--vault "<库根>"`
-2. `~/.config/tome/config.json` 中的 `obsidian.vault`
-3. 环境变量 `INK_VAULT`
+- [Skill 使用说明](SKILL.md)和[检查项说明](references/kb/checks.md)
+- [项目文档同步](references/workflow.md)与[旧版专题维护](references/kb/audit-methodology.md)
+- 会话记忆、索引生成、文件重命名和清理属于独立维护操作，常规体检不会运行。
+- 在本仓库运行 `python3 -B -m unittest discover -s scripts` 可执行离线回归测试。
 
-## 安全
-
-- 仓库不包含任何 API key、token、密码或私钥。
-- 脚本只读扫描本地内容；写操作（记忆索引、序号修复等）需要显式参数或确认。
-- 删除、改名、跨项目变更默认先征求确认。
-
-## License
-
-MIT © 2026 ink
+[Ink 的全部作品](https://ink110.github.io/ink110/) · [MIT License](LICENSE)

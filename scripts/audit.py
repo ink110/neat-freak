@@ -1,35 +1,30 @@
 #!/usr/bin/env python3
-"""
-neat-freak — mechanical audit for ink's Obsidian knowledge base.
+"""Read-only audit for Markdown vaults and skill libraries.
 
-Read-only by design: it reports, it never edits. The skill (Claude) decides
-what to fix after reading the report. Deletions always need ink's confirmation.
-
-Usage:
-    python3 audit.py                     # full vault, human report
-    python3 audit.py --json              # full vault, machine JSON
-    python3 audit.py --topic 孙宇晨演讲   # one topic + global checks
-    python3 audit.py --since 7d          # topics touched in the last 7 days + global
-    python3 audit.py --vault /path/to/vault
-    python3 audit.py --write-report out.json
+Use --vault for link checks, --profile for a specific layout,
+--rules for local conventions, or --only to inspect skills independently.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import posixpath
+import unicodedata
 import re
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 import skill_audit
+from vault_rules import (LABELS, NODE_DIRS, NODE_FILES, PROFILES, detect_profile,
+                         load_rules, local_target, markdown_links, mask_examples)
 
 
 def default_vault() -> str:
-    """解析库根：~/.config/tome/config.json 的 obsidian.vault，其次 INK_VAULT，再其次 --vault。"""
+    """未指定 --vault 时先读 Tome 配置，其次使用 INK_VAULT。"""
     cfg = Path.home() / ".config" / "tome" / "config.json"
     try:
         data = json.loads(cfg.read_text(encoding="utf-8"))
@@ -48,7 +43,9 @@ def resolve_vault(arg: str | None) -> str:
     return vault
 
 # Directories never scanned as content. eagle-cache is kept for media resolution.
-SKIP_DIRS = {".obsidian", ".git", "node_modules", "06_projects", "05_skills"}
+COMMON_SKIP = {".obsidian", ".git", ".trash", ".venv", "__pycache__", "node_modules",
+               ".dsh", ".agents", ".claude", ".codex", ".opencode", ".openclaw"}
+SKIP_DIRS = COMMON_SKIP | {"06_projects", "05_skills"}
 TOP_LEVEL_ALLOWED = {"01-notes", "02-topics", "03-memory", "04-eagle-cache", "05_skills", "06_projects", "07_meta"}
 
 # Controlled tag vocabulary (schema §9). Extend via _meta/audit-vocab.txt if needed.
@@ -81,8 +78,7 @@ def has_draft(files, stem):
     return any(f.startswith(prefix) and f.endswith(".md") for f in files)
 
 
-MD_LINK_RE = re.compile(r"!?\[\[([^\]]+)\]\]")
-MD_IMG_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
+MD_LINK_RE = re.compile(r"(?<!\\)!?\[\[([^\]]+)\]\]")
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
 GEN_START_RE = re.compile(r"<!--\s*([\w:-]+):[^>]*?:start\s*-->")
 GEN_END_RE = re.compile(r"<!--\s*([\w:-]+):[^>]*?:end\s*-->")
@@ -164,15 +160,23 @@ def mtime(path: str) -> float:
 
 
 class Audit:
-    def __init__(self, vault: str, topic: str | None, since_days: int | None):
+    def __init__(self, vault: str, topic: str | None, since_days: int | None,
+                 profile=None, rules=None):
         self.vault = os.path.abspath(vault)
+        self.profile = profile or ("ink-legacy" if topic else "generic")
+        self.detected = None
+        self.rules = rules
+        if rules is not None:
+            self.profile = "custom"
+        self.file_paths = set()
+        self.dir_paths = set()
         self.topic_filter = topic
         self.since_days = since_days
-        self.cutoff = (datetime.now() - timedelta(days=since_days)).timestamp() if since_days else None
+        self.cutoff = datetime.now().timestamp() - since_days * 86400 if since_days else None
         self.findings = []
         self.files = []          # all files (for resolution)
         self.md_files = []       # all markdown files
-        self.rel = lambda p: os.path.relpath(p, self.vault)
+        self.rel = lambda p: Path(os.path.relpath(p, self.vault)).as_posix()
         self.all_base = set()    # basenames + md stems
         self.topic_objs = []
         self.included_topics = None   # set by check_topics for --since scoping
@@ -181,21 +185,32 @@ class Audit:
 
     # ---------- collection ----------
     def walk(self):
-        for root, dirs, files in os.walk(self.vault):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not os.path.islink(os.path.join(root, d))]
-            for f in files:
-                self.files.append(os.path.join(root, f))
-        for p in self.files:
-            b = os.path.basename(p)
-            self.all_base.add(b)
-            if b.endswith(".md"):
-                self.all_base.add(b[:-3])
-                self.md_files.append(p)
+        skip = SKIP_DIRS if self.profile == "ink-legacy" else COMMON_SKIP
+
+        def unreadable(error):
+            self.add("UNREADABLE", "error", self.rel(error.filename), "无法读取目录", "检查访问权限")
+
+        for root, dirs, files in os.walk(self.vault, onerror=unreadable):
+            dirs[:] = sorted(d for d in dirs if d not in skip and not os.path.islink(os.path.join(root, d)))
+            self.dir_paths.add(unicodedata.normalize("NFC", self.rel(root)))
+            for name in sorted(files):
+                path = os.path.join(root, name)
+                if os.path.islink(path) or not os.path.isfile(path):
+                    continue
+                self.files.append(path)
+                self.file_paths.add(unicodedata.normalize("NFC", self.rel(path)))
+                base = unicodedata.normalize("NFC", name)
+                self.all_base.add(base)
+                if name.lower().endswith(".md"):
+                    self.all_base.add(base[:-3])
+                    self.md_files.append(path)
         self.stats["md"] = len(self.md_files)
         self.stats["files"] = len(self.files)
 
     def in_scope(self, path: str) -> bool:
         """Scope filter: --topic limits to one topic; --since limits to recently touched files."""
+        if self.profile != "ink-legacy":
+            return not self.cutoff or not path or mtime(os.path.join(self.vault, path)) >= self.cutoff
         if self.topic_filter:
             if path.startswith("02-topics/"):
                 parts = path.split("/")
@@ -215,10 +230,11 @@ class Audit:
             return os.path.isfile(ap) and mtime(ap) >= self.cutoff
         return True
 
-    def add(self, code, severity, path, detail, suggestion="", autofix=False, topic=None, known=False):
-        if path and not self.in_scope(path):
+    def add(self, code, severity, path, detail, suggestion="", autofix=False, topic=None, known=False, line=None):
+        if path and code not in ("REQUIRED_DIR_MISSING", "REQUIRED_FILE_MISSING", "UNREADABLE") and not self.in_scope(path):
             return
         self.findings.append({
+            **({"line": line} if line is not None else {}),
             "code": code,
             "severity": severity,
             "path": path,
@@ -229,20 +245,47 @@ class Audit:
             "known": known,
         })
 
-    def resolve(self, target: str, source: str) -> bool:
-        t = link_target(target)
+    def resolve(self, target: str, source: str, *, wiki=True) -> bool:
+        t = local_target(link_target(target) if wiki else target)
         if not t:
             return True
-        if t.startswith(("http://", "https://", "eagle:", "mailto:", "data:")):
+        t = unicodedata.normalize("NFC", t.replace("\\", "/"))
+        if wiki and "/" not in t and t in self.all_base:
             return True
-        if t in self.all_base or os.path.basename(t) in self.all_base:
-            return True
-        if os.path.islink(t):
-            return False
-        for base in (os.path.dirname(os.path.join(self.vault, source)), self.vault):
-            if os.path.exists(os.path.join(base, t)):
+        # A Markdown path is relative to the source, even when names repeat.
+        bases = [posixpath.dirname(unicodedata.normalize("NFC", source))]
+        if t.startswith("/"):
+            bases = [""]
+            t = t.lstrip("/")
+        elif wiki:
+            bases.append("")
+        for base in bases:
+            path = posixpath.normpath(posixpath.join(base, t))
+            if path in self.file_paths or (not wiki and path in self.dir_paths):
+                return True
+            if wiki and path + ".md" in self.file_paths:
                 return True
         return False
+
+    def check_requirements(self):
+        if self.profile == "ink-node":
+            required = {"required_dirs": NODE_DIRS, "required_files": NODE_FILES}
+            for path in sorted(self.dir_paths):
+                if "/" not in path and not path.startswith(".") and path not in NODE_DIRS:
+                    self.add("UNEXPECTED_TOP_LEVEL", "warning", path, "目录不在 Ink Node 的八个顶层目录内",
+                             "核对本库 AGENTS.md，确认是否有意新增")
+        elif self.profile == "custom":
+            required = self.rules
+        else:
+            return
+        for key, paths, code, noun in (
+            ("required_dirs", self.dir_paths, "REQUIRED_DIR_MISSING", "目录"),
+            ("required_files", self.file_paths, "REQUIRED_FILE_MISSING", "文件"),
+        ):
+            for path in required[key]:
+                if unicodedata.normalize("NFC", path) not in paths:
+                    self.add(code, "error", path, f"{LABELS[self.profile]}规则需要的{noun}缺失",
+                             "检查路径和所选规则，确认是否应恢复")
 
     # ---------- checks ----------
     def check_top_level(self):
@@ -447,7 +490,7 @@ class Audit:
                          f"00-收集/ 有 {len(content_names)} 篇，中枢未登记 {len(missing)} 篇",
                          "未登记条目只追加；已有条目的事实错误（链接、数量、raw 状态）必须一并修正", topic=name)
             broken = [link_target(m.group(1)) for m in MD_LINK_RE.finditer(hub_txt)
-                      if not self.resolve(m.group(1), f"02-topics/{name}/{hub}")]
+                      if not m.group().startswith("!") and not self.resolve(m.group(1), f"02-topics/{name}/{hub}")]
             if broken:
                 obj["coverage"]["broken_hub"] = sorted(set(broken))[:50]
                 self.add("HUB_LINK_BROKEN", "warning", f"02-topics/{name}/{hub}",
@@ -574,54 +617,52 @@ class Audit:
                          "补做分片提炼；若最新画像直接读了全量，在专题 `_meta/audit-exceptions.json` 登记为例外", topic=name)
 
     def check_links(self):
+        legacy = self.profile == "ink-legacy"
         authors = set()
-        for p in self.md_files:
-            fm, _, _ = parse_frontmatter(read_text(p))
-            for a in fm_list(fm, "author"):
-                a = link_target(a.replace("[[", "").replace("]]", ""))
-                if a:
-                    authors.add(a)
+        if legacy:
+            for path in self.md_files:
+                fm, _, _ = parse_frontmatter(read_text(path))
+                for author in fm_list(fm, "author"):
+                    authors.add(link_target(author.replace("[[", "").replace("]]", "")))
+
         author_missing = Counter()
-        for p in self.md_files:
-            rp = self.rel(p)
-            if rp.startswith("07_meta/"):
-                continue  # rule docs contain syntax examples
-            txt = read_text(p)
-            fm, body, _ = parse_frontmatter(txt)
-            body_clean = strip_code(body)
-            for m in MD_LINK_RE.finditer(body_clean):
-                raw = m.group(1)
-                tgt = link_target(raw)
-                if not tgt or self.resolve(tgt, rp):
-                    continue
-                if tgt in authors or os.path.basename(tgt) in authors:
-                    if self.in_scope(rp):
-                        author_missing[tgt] += 1
-                elif rp not in self.hub_broken_paths:
-                    # Topic hubs are already reported once by HUB_LINK_BROKEN.
-                    self.add("LINK_BROKEN_CONTENT", "warning", rp, f"正文链接指向不存在的文件 [[{tgt}]]",
-                             "确认是否改名/删除；改名后同步所有引用")
-            # embedded media
-            for m in MD_LINK_RE.finditer(body_clean):
-                if not body_clean[max(0, m.start() - 1):m.start()] == "!":
-                    continue
-                tgt = link_target(m.group(1))
-                if tgt and not self.resolve(tgt, rp):
-                    self.add("MEDIA_MISSING", "error", rp, f"内嵌媒体不存在 [[{tgt}]]", "恢复文件或改为纯文字；eagle-cache 副本可由插件重建")
-            for m in MD_IMG_RE.finditer(body_clean):
-                tgt = m.group(1).strip()
-                if tgt.startswith(("http://", "https://", "data:", "eagle:")):
-                    continue
-                if not self.resolve(tgt, rp):
-                    self.add("MEDIA_MISSING", "error", rp, f"图片不存在 ![]({tgt})", "恢复图片或删除引用")
-        # Aggregate author placeholders: one row per author, not one per file.
+        for path in self.md_files:
+            rp = self.rel(path)
+            if not self.in_scope(rp) or (legacy and rp.startswith("07_meta/")):
+                continue
+            try:
+                text = Path(path).read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeError):
+                self.add("UNREADABLE", "error", rp, "无法读取笔记", "确认访问权限和 UTF-8 编码")
+                continue
+            self.stats["eagle_links"] += text.count("eagle://item/")
+            _, body, offset = parse_frontmatter(text)
+            first = text.count("\n", 0, offset) + 1
+            for line, content in enumerate(mask_examples(body).splitlines(), first):
+                for match in MD_LINK_RE.finditer(content):
+                    target = link_target(match.group(1))
+                    if not target or self.resolve(target, rp):
+                        continue
+                    if match.group().startswith("!"):
+                        self.add("MEDIA_MISSING", "error", rp, f"内嵌文件不存在 [[{target}]]",
+                                 "核对附件位置或修改引用", line=line)
+                    elif target in authors or posixpath.basename(target) in authors:
+                        author_missing[target] += 1
+                    elif rp not in self.hub_broken_paths:
+                        self.add("LINK_BROKEN_CONTENT", "warning", rp, f"找不到双链目标 [[{target}]]",
+                                 "核对笔记名称和路径", line=line)
+                for embed, target in markdown_links(content):
+                    if self.resolve(target, rp, wiki=False):
+                        continue
+                    if embed:
+                        self.add("MEDIA_MISSING", "error", rp, f"图片不存在 {target}",
+                                 "核对图片位置或修改引用", line=line)
+                    else:
+                        self.add("LINK_BROKEN_CONTENT", "warning", rp, f"找不到链接目标 {target}",
+                                 "从当前笔记所在目录核对相对路径", line=line)
         for name, n in sorted(author_missing.items(), key=lambda kv: (-kv[1], kv[0])):
-            self.add("LINK_BROKEN_AUTHOR", "info", "",
-                     f"未解析的作者链接 [[{name}]] × {n} 篇",
-                     "若不需要作者页可忽略；要跨文章聚合就建作者档案", known=True)
-        # eagle links count
-        eagle = sum(len(re.findall(r"eagle://item/", read_text(p))) for p in self.md_files)
-        self.stats["eagle_links"] = eagle
+            self.add("LINK_BROKEN_AUTHOR", "info", "", f"未解析的作者链接 [[{name}]] × {n} 处",
+                     "需要跨文章聚合时再建作者档案", known=True)
 
     def check_content(self):
         vocab = set(BASE_VOCAB)
@@ -788,13 +829,22 @@ class Audit:
         return self.report(skill_checks, skills_only)
 
     def audit_vault(self):
+        if not os.path.isdir(self.vault):
+            self.add("VAULT_MISSING", "error", "", f"库根不存在：{self.vault}", "检查 --vault 路径")
+            return
+        self.detected = detect_profile(self.vault)
+        if self.profile == "auto":
+            self.profile = self.detected
         self.walk()
-        self.check_top_level()
-        self.check_topics()
+        if self.profile == "ink-legacy":
+            self.check_top_level()
+            self.check_topics()
+            self.check_content()
+            self.check_memory()
+            self.check_schema()
+        else:
+            self.check_requirements()
         self.check_links()
-        self.check_content()
-        self.check_memory()
-        self.check_schema()
 
     def report(self, skill_checks, skills_only):
         self.findings.sort(key=lambda x: (SEVERITY_ORDER[x["severity"]], x["code"], x["path"]))
@@ -804,7 +854,9 @@ class Audit:
             "vault": None if skills_only else self.vault,
             "skill_checks": skill_checks or {},
             "generated_at": datetime.now().isoformat(timespec="seconds"),
-            "scope": {"topic": self.topic_filter, "since_days": self.since_days},
+            "scope": {"topic": self.topic_filter, "since_days": self.since_days,
+                      "profile": None if skills_only else self.profile,
+                      "detected_profile": self.detected},
             "summary": {
                 "errors": counts.get("error", 0),
                 "warnings": counts.get("warning", 0),
@@ -828,17 +880,26 @@ def human_report(result):
         meta = data["meta"]
         numbers = ", ".join(f"{k}={v}" for k,v in meta.items() if isinstance(v,(str,int)))
         lines.append(f"- {name} · {numbers}")
-    lines.append(f"> {result['generated_at']} ｜ md {s['md_files']} 篇 ｜ 专题 {s['topics']} 个 ｜ "
+    active = result["scope"].get("profile")
+    scope = f"Markdown {s['md_files']} 篇 ｜ " if result["vault"] else ""
+    if active == "ink-legacy":
+        scope += f"专题 {s['topics']} 个 ｜ "
+    lines.append(f"> {result['generated_at']} ｜ {scope}"
                  f"🔴 {s['errors']} ｜ 🟡 {s['warnings']} ｜ 🔵 {s['infos']}")
+    detected = result["scope"].get("detected_profile")
+    if active:
+        lines.append(f"> 检查规则 · {LABELS.get(active, active)}")
+        if active == "generic" and detected in ("ink-node", "ink-legacy"):
+            lines.append(f"> 目录类似 {LABELS[detected]}，需要结构检查时加 `--profile {detected}`。")
     if result["scope"].get("topic"):
         lines.append(f"> 范围：专题 {result['scope']['topic']}")
     if result["scope"].get("since_days"):
-        lines.append(f"> 范围：最近 {result['scope']['since_days']} 天改动过的专题")
+        lines.append(f"> 范围：最近 {result['scope']['since_days']} 天改动的内容")
     lines.append("")
 
     if not result["vault"]:
         lines.append("仅检查技能，未扫描知识库。")
-    else:
+    elif active == "ink-legacy":
         lines.append("## 专题概览")
         lines.append("| 专题 | 模板 | 语料形态 | 收集稿 | 中枢 | 未登记 |")
         lines.append("| --- | --- | --- | --- | --- | --- |")
@@ -850,7 +911,8 @@ def human_report(result):
         lines.append("")
 
     labels = {
-        "SKILL_FORMAT": "技能入口格式", "SKILL_VERSIONS": "技能版本差异",
+        "REQUIRED_FILE_MISSING": "缺少必需文件", "REQUIRED_DIR_MISSING": "缺少必需目录",
+        "UNREADABLE": "未能读取",        "SKILL_FORMAT": "技能入口格式", "SKILL_VERSIONS": "技能版本差异",
         "SKILL_TRIGGERS": "技能触发词重叠",
         "TOPIC_NO_HUB": "中枢缺失", "TOPIC_NO_INDEX": "只有 progress", "HUB_UNLISTED": "中枢未登记",
         "HUB_UNLISTED_EXTERNAL": "外部素材未登记", "HUB_LINK_BROKEN": "中枢断链",
@@ -886,14 +948,16 @@ def human_report(result):
             lines.append(f"### {labels.get(code, code)} · {len(items)}")
             for it in items[:6]:
                 loc = f"`{it['path']}` " if it["path"] else ""
+                if "line" in it:
+                    loc += f"第 {it['line']} 行 · "
                 lines.append(f"- {loc}{it['detail']}")
                 if it.get("suggestion"):
                     lines.append(f"  - 处理：{it['suggestion']}")
             if len(items) > 6:
                 lines.append(f"- …另有 {len(items) - 6} 条同类（用 --json 看全部）")
         lines.append("")
-    lines.append("## 下一步")
-    lines.append("按 🔴 → 🟡 → 🔵 处理。删除、改名、合并、改 schema 前先和维护者确认。")
+    if not s["errors"] and not s["warnings"]:
+        lines.append("所选范围内没有需要处理的错误或警告。")
     return "\n".join(lines)
 
 
@@ -911,6 +975,8 @@ def task_list(result):
         lines.extend([f"## {title}（{len(group)}）", ""])
         for f in group:
             path = inline(f.get("path")).replace("`", "&#96;")
+            if "line" in f:
+                path += f" 第 {f['line']} 行"
             item = "- [ ] " + " · ".join(filter(None, (f["code"], path, inline(f["detail"]))))
             if f.get("suggestion"):
                 item += " → " + inline(f["suggestion"])
@@ -922,7 +988,11 @@ def task_list(result):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Audit ink's Obsidian knowledge base (read-only).")
+    ap = argparse.ArgumentParser(description=__doc__)
+    layout = ap.add_mutually_exclusive_group()
+    layout.add_argument("--profile", choices=PROFILES, help="默认只查通用问题，auto 按目录特征选择规则")
+    layout.add_argument("--rules", type=Path, help="自定义必需文件和目录的 JSON 规则")
+    ap.add_argument("--include-skills", action="store_true", help="同时检查本机和项目常用技能目录")
     ap.add_argument("--vault", default=None)
     ap.add_argument("--topic", default=None, help="only audit one topic (plus global checks)")
     ap.add_argument("--since", default=None, help="e.g. 7d: only topics touched in the last N days")
@@ -935,8 +1005,12 @@ def main():
     args = ap.parse_args()
     if args.tasks and args.json:
         ap.error("Choose either --tasks or --json")
-    if args.skip_skills and (args.only or args.skills_dir):
-        ap.error("--skip-skills cannot be combined with --only or --skills-dir")
+    if args.only is not None and (args.profile or args.rules or args.include_skills):
+        ap.error("--only 只检查技能，不能指定库规则或 --include-skills")
+    if args.topic and (args.rules or args.profile not in (None, "ink-legacy")):
+        ap.error("--topic 仅适用于 ink-legacy 规则")
+    if args.skip_skills and (args.only or args.skills_dir or args.include_skills):
+        ap.error("--skip-skills cannot be combined with --only, --include-skills or --skills-dir")
     if args.only is not None and (args.topic or args.since):
         ap.error("--only cannot be combined with --topic or --since")
     names = list(skill_audit.CHECKS) if args.only is None else [x.strip() for x in args.only.split(",")]
@@ -946,22 +1020,31 @@ def main():
     since_days = None
     if args.since:
         m = re.match(r"^(\d+)d$", args.since.strip())
-        if not m:
+        if not m or len(m.group(1)) > 9:
             ap.error("--since expects Nd, e.g. 7d")
         since_days = int(m.group(1))
+        if since_days < 1:
+            ap.error("--since 需要正整数天数，例如 7d")
 
     skills_only = args.only is not None
     vault = (args.vault or ".") if skills_only else resolve_vault(args.vault)
     root = Path(vault).expanduser().absolute()
-    audit = Audit(str(root), args.topic, since_days)
+    try:
+        rules = load_rules(args.rules) if args.rules else None
+    except (OSError, ValueError) as exc:
+        ap.error(f"无法读取自定义规则：{exc}")
+    audit = Audit(str(root), args.topic, since_days, args.profile, rules)
     checks = {}
-    if not args.skip_skills and (skills_only or args.skills_dir or not (args.topic or args.since)):
+    if skills_only or args.skills_dir or args.include_skills:
         directories = [str(Path(p).expanduser().absolute()) for p in (args.skills_dir or [])]
         checks = skill_audit.run_checks(root, names, directories)
     result = audit.run(checks, skills_only)
     if args.write_report:
-        with open(args.write_report, "w", encoding="utf-8") as f:
-            json.dump(result, f, ensure_ascii=False, indent=2)
+        try:
+            with open(args.write_report, "x", encoding="utf-8") as f:
+                json.dump(result, f, ensure_ascii=False, indent=2)
+        except OSError as exc:
+            ap.error(f"无法新建报告，请用未占用的路径：{exc}")
     if args.tasks:
         print(task_list(result), end="")
     elif args.json:
