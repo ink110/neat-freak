@@ -1,10 +1,19 @@
 [![neat-freak · 知识库体检](.github/cover.png)](https://ink110.github.io/ink110/#neat-freak)
 
-**[试试清单 ↗](https://ink110.github.io/ink110/#neat-freak)** · [跑个示例](#先看待办) · [安装](#安装) · [检查规则](references/kb/profiles.md)
+<p align="center">
+  <strong><a href="https://ink110.github.io/ink110/#neat-freak">试试清单 ↗</a></strong>　·　
+  <a href="#先看待办">快速试用</a>　·　
+  <a href="#安装">安装</a>　·　
+  <a href="references/kb/profiles.md">检查规则</a>
+</p>
 
 # neat-freak
 
-**笔记搬过一次家，哪些链接还在找旧地址？** 用 Neat Freak 检查 Markdown 和 Obsidian 知识库，找出断链和缺图，拿到写明文件名、行号和目标路径的待办。默认在本机检查，保留原来的文件和目录。
+**只读扫描 Markdown 和 Obsidian 知识库，把断链、双链和缺图整理成带行号的待办清单。**
+
+解决知识库搬家、改名后手动翻找失效链接的痛点：纯只读检查，**绝不改动原文件**，输出可直接贴进 Obsidian 或 GitHub Issue 的修复待办；也支持独立检查 AI Skill 的格式、版本与触发冲突。
+
+`纯只读不改稿` · `本地运行` · `Python 3.10+` · `支持自定义规则 & Skill 体检`
 
 *Find broken local links and missing images in a Markdown vault. Export a checklist with file names and line numbers, or audit your agent skills separately.*
 
