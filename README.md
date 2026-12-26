@@ -1,8 +1,22 @@
+[![neat-freak · 知识库体检](.github/cover.png)](https://ink110.github.io/ink110/#neat-freak)
+
+**[试用检查清单 ↗](https://ink110.github.io/ink110/#neat-freak)**　·　[检查规则](references/kb/checks.md)　·　[安装](#安装)　·　[Ink 的全部作品](https://ink110.github.io/ink110/)
+
 # neat-freak
 
-> 知识库收尾与审计技能：会话记忆 → 文档对齐 → 知识库盘点 → 全局规则审查。
+收工前，找出文档、会话记忆和 Obsidian 知识库里需要跟进的问题，带走一份按优先级排列的待办。
 
-neat-freak 是一个 [Claude Code](https://claude.com/claude-code) Skill，也可用于 OpenAI Codex / OpenCode / OpenClaw。它把「收尾」当成一次编辑工作，而不是流水账：审查全局、合并重复、修正过期、删除废弃，让文档、记忆和知识库结构跟得上实际变化。
+*Audit an Obsidian vault or an agent skill library and export a Markdown checklist.*
+
+## 先看待办
+
+在仓库根目录用 Python 3.10+ 运行。指定一个存放技能的父目录，下面以 Claude Code 为例。
+
+```bash
+python3 -B scripts/audit.py --only skill_format --skills-dir ~/.claude/skills --tasks
+```
+
+`--tasks` 输出可直接粘贴进 GitHub Issue 或 Obsidian 的 Markdown 复选框，列出全部错误和警告。普通提示仍可在完整报告里查看。审计脚本只读，报告可能含本机路径，分享前请先检查。
 
 ## 它解决什么问题
 

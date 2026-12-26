@@ -30,6 +30,8 @@ python3 -B scripts/audit.py --only skill_format,skill_versions,skill_triggers --
 - 可重复使用 `--skills-dir "技能父目录"` 限定范围。未选定目录时检查本机及项目的常见安装位置。
 - 只查技能即可结束。完整知识库盘点默认带上三项检查，`--skip-skills` 可仅检查库本身。
 
+加 `--tasks` 可输出 Markdown 待办，包含全部错误和警告，与 `--json` 二选一。
+
 ## 先判断项目类型
 
 | 项目 | 主要动作 | 读哪里 |

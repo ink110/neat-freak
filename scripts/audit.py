@@ -893,8 +893,32 @@ def human_report(result):
                 lines.append(f"- …另有 {len(items) - 6} 条同类（用 --json 看全部）")
         lines.append("")
     lines.append("## 下一步")
-    lines.append("按 🔴 → 🟡 → 🔵 处理；删除、改名、合并、改 schema 前先问 ink。")
+    lines.append("按 🔴 → 🟡 → 🔵 处理。删除、改名、合并、改 schema 前先和维护者确认。")
     return "\n".join(lines)
+
+
+def task_list(result):
+    """Export every actionable finding, including items truncated by human_report."""
+    def inline(value):
+        text = " ".join(str(value or "").split())
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("[", r"\[").replace("]", r"\]")
+
+    lines = ["# 盘点待办", ""]
+    for level, title in [("error", "必须处理"), ("warning", "建议处理")]:
+        group = [f for f in result["findings"] if f["severity"] == level]
+        if not group:
+            continue
+        lines.extend([f"## {title}（{len(group)}）", ""])
+        for f in group:
+            path = inline(f.get("path")).replace("`", "&#96;")
+            item = "- [ ] " + " · ".join(filter(None, (f["code"], path, inline(f["detail"]))))
+            if f.get("suggestion"):
+                item += " → " + inline(f["suggestion"])
+            lines.append(item)
+        lines.append("")
+    if len(lines) == 2:
+        lines.append("没有需要处理的错误或警告。")
+    return "\n".join(lines) + "\n"
 
 
 def main():
@@ -903,11 +927,14 @@ def main():
     ap.add_argument("--topic", default=None, help="only audit one topic (plus global checks)")
     ap.add_argument("--since", default=None, help="e.g. 7d: only topics touched in the last N days")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
+    ap.add_argument("--tasks", action="store_true", help="输出含全部错误和警告的 Markdown 待办清单")
     ap.add_argument("--write-report", default=None, help="write JSON report to this path")
     ap.add_argument("--only", help="Comma-separated skill checks, no vault scan")
     ap.add_argument("--skills-dir", action="append", help="Skill parent directory, repeatable. Replaces default paths.")
     ap.add_argument("--skip-skills", action="store_true", help="Keep the original vault-only scope")
     args = ap.parse_args()
+    if args.tasks and args.json:
+        ap.error("Choose either --tasks or --json")
     if args.skip_skills and (args.only or args.skills_dir):
         ap.error("--skip-skills cannot be combined with --only or --skills-dir")
     if args.only is not None and (args.topic or args.since):
@@ -935,7 +962,9 @@ def main():
     if args.write_report:
         with open(args.write_report, "w", encoding="utf-8") as f:
             json.dump(result, f, ensure_ascii=False, indent=2)
-    if args.json:
+    if args.tasks:
+        print(task_list(result), end="")
+    elif args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print(human_report(result))
