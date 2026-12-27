@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Neat Freak 是一款 Mac 文件整理技能。选一个目录，用一页报告看清大文件、散落的项目和归类建议，自己决定哪些值得留下。">
+<title>Neat Freak · 找出大文件，收好小零碎</title>
+<link rel="icon" href="media/folder.svg">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<header class="frame">
+  <a class="word" href="#top" aria-label="回到首页"><img src="media/neat-freak.svg" width="166" alt="Neat Freak"></a>
+  <nav><a href="#start">如何开始</a><a href="https://github.com/ink110/neat-freak">GitHub <span aria-hidden="true">↗</span></a></nav>
+</header>
+<main id="top">
+  <section class="hero frame">
+    <div>
+      <h1>找出大文件，<br><em>收好小零碎。</em></h1>
+      <p>Neat Freak 是一款 Mac 文件整理技能。<br>一页看清空间占用、项目用途和归类建议。</p>
+      <div class="actions"><a class="button" href="demo.html">试用示例报告 <span aria-hidden="true">↗</span></a><a class="play" id="play" href="media/neat-freak.mp4"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 7.5 17 12 10 16.5Z" fill="currentColor"/></svg>看 32 秒介绍</a></div>
+    </div>
+    <img class="mascot" fetchpriority="high" src="media/mascot.webp" width="1402" height="1122" alt="蓝色毛绒文件夹抬眼看着最后一张灯塔照片归位">
+  </section>
+  <section class="demo frame">
+    <div class="scene">
+      <div><small>海岛短片　/　示例数据</small><h2>剪完片子，桌面还剩 32 项。</h2></div>
+      <p>原片、缓存、交付版，名字这么像，该动哪一份？<br>点进报告，试着给这 24 张截图找个家。</p>
+    </div>
+    <a class="window" href="demo.html" aria-label="进入海岛短片示例，试试一键归类">
+      <img src="media/report.png" width="2880" height="1464" alt="海岛短片的模拟报告。原始素材占 18.60 GiB，另有 24 张截图可以归类。">
+    </a>
+    <div class="legend"><span>仅使用虚构资料。试选不会读取你的电脑，刷新即可重来。</span><a href="demo.html">打开示例报告 ↗</a></div>
+  </section>
+  <section class="story frame">
+    <div class="storyText">
+      <small>从数量最多的一组开始</small>
+      <h2>24 张截图，<br>一个文件夹。</h2>
+      <p>点「一键归类」，给文件夹改个喜欢的名字。把这组截图移到「文稿」后，桌面预计只剩 8 项。</p>
+      <p>想留下某一张？展开列表，取消勾选就好。</p>
+    </div>
+    <figure>
+      <img id="movie" loading="lazy" width="960" height="540" src="media/organize.png" alt="归类演示。24 张海岛截图收进文稿里的同一文件夹，桌面预计从 32 项变为 8 项。">
+      <button id="motion" hidden>暂停动图</button>
+    </figure>
+  </section>
+  <section class="decide frame">
+    <div class="pair"><img src="media/decisions.png" width="1440" height="810" loading="lazy" alt="交付版已标记保留，预览缓存待移到废纸篓。两项均在方案中，尚未执行。"></div>
+    <div class="storyText">
+      <small>最后，自己决定去留</small>
+      <h2>成片留下。<br>缓存再看一眼。</h2>
+      <p>先看卡片上的初衷、产出和日期，回想这份资料当时用在哪儿。红色的「过程产物」也可能是你还要用的源稿。</p>
+      <p>先选方案，核验后再执行。文件有变化，页面会保留选择，列出差异供你复查。</p>
+    </div>
+  </section>
+  <section class="start" id="start">
+    <div class="frame">
+      <img src="media/folder.svg" width="76" alt="">
+      <h2>从你的桌面开始。</h2>
+      <p>在 Mac 上安装 Neat Freak 1.9 或更新版本后，把这句话发给你的 AI 助手。</p>
+      <div class="prompt"><p id="prompt">用 Neat Freak 体检我的桌面和下载目录，先找占空间最大的项目，再把数量最多的散文件分组。给我一份可操作的报告，先别动文件。</p><button class="button" id="copy">复制指令</button></div>
+      <details><summary>查看安装方法</summary>
+      <p>使用 Codex 时，可将包含 <code>scripts/files.py</code> 的完整技能文件夹放入 <code>~/.codex/skills/neat-freak</code>。需要 Python 3.9 或更新版本。也可以通过 Git 安装。已有同名技能时先检查本地改动。</p>
+      <pre><code>git clone https://github.com/ink110/neat-freak.git ~/.codex/skills/neat-freak</code></pre>
+      <p>使用 Claude Code 时，目标目录是 <code>~/.claude/skills/neat-freak</code>。安装好后重新打开助手，确认技能包含文件体检功能。</p>
+      <p>HTML 报告可以离线预览。要实际整理，请双击本机报告旁的「启动整理.command」，在新页面里核验并确认。建议先移到废纸篓。永久删除无法撤销。</p>
+      </details>
+      <div id="feedback" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+<footer class="frame"><span>Neat Freak　·　Made by <a href="https://github.com/ink110">ink</a></span><a href="https://github.com/ink110/neat-freak">GitHub ↗</a></footer>
+<dialog aria-label="Neat Freak 产品介绍"><button aria-label="关闭视频" class="close">×</button><video controls playsinline preload="none" poster="media/cover.png" aria-label="32 秒产品演示，有画面文字和配乐，用海岛短片示例演示体检、归类和保留操作。" src="media/neat-freak.mp4"></video></dialog>
+<script src="home.js"></script>
+</body>
+</html>

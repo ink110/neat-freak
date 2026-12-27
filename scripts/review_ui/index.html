@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>文件体检 · Neat Freak</title>
+<style>/*THEME*/</style>
+</head>
+<body>
+<div id="loading" role="status">正在读取本机报告…</div>
+<main inert>
+<header><div class="wrap mast">
+  <div class="brand"><h1>文件体检</h1><span id="stamp"></span></div>
+  <div class="controls"><button id="mode" data-cmd="help"></button><button class="primary" id="review" data-cmd="review">整理方案 <span id="counter">0</span></button></div>
+</div></header>
+<section id="overview" aria-label="空间占比和归类建议"></section>
+<div class="wrap">
+  <section id="feed" aria-label="资料卡片">
+    <div class="toolbar">
+      <div id="filters" role="group" aria-label="按处理建议筛选"></div>
+      <div class="tools">
+        <label class="search"><i data-icon="search"></i><input type="search" placeholder="搜索文件或用途" aria-label="搜索所有文件、用途或路径" id="query"></label>
+        <select id="sort" aria-label="排序"><option value="priority">推荐顺序</option><option value="size">空间最大</option><option value="count">数量最多</option><option value="new">最近创建</option><option value="used">最近使用</option><option value="changed">最近修改</option></select>
+      </div>
+    </div>
+    <div id="context" hidden></div>
+    <div id="rows"></div>
+    <div id="more"></div>
+  </section>
+  <footer><span id="status" role="status"></span><button data-cmd="help">扫描范围与执行说明</button></footer>
+</div>
+</main>
+<div id="bulk" hidden></div>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" hidden role="status" aria-live="polite"></div>
+<input type="file" id="importer" hidden accept=".json">
+<script id="payload" type="application/json"><!--DATA--></script>
+<script>/*GSAP*/</script>
+<script>/*CLIENT*/</script>
+</body></html>
