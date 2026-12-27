@@ -197,6 +197,33 @@ footer,
   gap: 1px;
   color: #06c;
 }
+.shortcut.cleanupOption {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f1f6ff;
+  font-size: 13px;
+  text-align: left;
+  max-width: 184px;
+  white-space: normal;
+}
+.cleanupOption .cleanTarget {
+  font-weight: 600;
+  color: #1d1d1f;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.cleanupOption span:last-child {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.shortcut.cleanupOption:hover {
+  background: #e4eeff;
+  text-decoration: none;
+}
 .shortcut svg,
 .moreLink svg {
   width: 14px;
@@ -1300,6 +1327,11 @@ footer {
   }
   .shortcut {
     padding: 0;
+  }
+  .shortcut.cleanupOption {
+    padding: 5px 8px;
+    margin-top: 5px;
+    max-width: 100%;
   }
   .subject {
     font-size: 13px;

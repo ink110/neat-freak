@@ -9,6 +9,41 @@ from pathlib import Path
 
 @unittest.skipUnless(shutil.which("node"), "Node is needed for dashboard tests")
 class PendingViewTest(unittest.TestCase):
+    def test_desktop_estimates_separate_unselected_suggestions(self):
+        root = Path(__file__).resolve().parents[1]
+        cases = """
+const assert = require('node:assert/strict');
+const initial = desktopEstimate(32, 0, 24, false);
+assert.equal(initial.remaining, 8);
+assert.match(initial.note, /尚未选择/);
+const cache = desktopEstimate(32, 1, 24, true);
+assert.equal(cache.remaining, 31);
+assert.match(cache.note, /再归类 24 项可剩 7 项/);
+assert.equal(desktopEstimate(32, 0, 24, true).remaining, 32);  // only keep
+assert.equal(desktopEstimate(32, 24, 0, true).remaining, 8);
+assert.equal(desktopEstimate(32, 25, 0, true).remaining, 7);
+assert.equal(desktopEstimate(32, 23, 1, true).remaining, 9);
+assert.equal(desktopEstimate(0, 0, 0, false).remaining, 0);
+"""
+        for script in ("scripts/review_ui/dashboard.js", "docs/demo.html"):
+            with self.subTest(script=script):
+                source = (root / script).read_text(encoding="utf-8")
+                fn = re.search(
+                    r"^function desktopEstimate\(.*?^\}",
+                    source,
+                    re.MULTILINE | re.DOTALL,
+                )
+                self.assertIsNotNone(fn)
+                result = subprocess.run(
+                    ["node", "-"],
+                    input=fn[0] + cases,
+                    encoding="utf-8",
+                    capture_output=True,
+                    timeout=10,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_card_decisions(self):
         source = (Path(__file__).parent / "review_ui/dashboard.js").read_text(
             encoding="utf-8"

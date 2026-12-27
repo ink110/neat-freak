@@ -16,6 +16,7 @@ nav a:hover,footer a:hover{color:var(--blue)}
 em{font-style:normal;color:var(--blue)}
 .hero p,.storyText p,.scene p,.start p{color:var(--mute);font-size:clamp(16px,1.36vw,20px);line-height:1.75;text-wrap:pretty}
 .hero p{max-width:490px;text-wrap:balance;margin:26px 6% 30px 0}
+.hero p.boundary{font-size:14px;line-height:1.6;margin:16px 0 0;text-wrap:pretty}.boundary a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .mascot{width:104%;max-width:none}
 .actions{gap:28px;flex-wrap:wrap}
 .button,.play{gap:9px;justify-content:center;font-weight:600}

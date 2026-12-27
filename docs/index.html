@@ -17,15 +17,16 @@
   <section class="hero frame">
     <div>
       <h1>找出大文件，<br><em>收好小零碎。</em></h1>
-      <p>Neat Freak 是一款 Mac 文件整理技能。<br>一页看清空间占用、项目用途和归类建议。</p>
-      <div class="actions"><a class="button" href="demo.html">试用示例报告 <span aria-hidden="true">↗</span></a><a class="play" id="play" href="media/neat-freak.mp4"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 7.5 17 12 10 16.5Z" fill="currentColor"/></svg>看 32 秒介绍</a></div>
+      <p>Mac 桌面堆满了原片、截图和缓存？<br>先看哪些该留，再把零散文件收进一个文件夹。</p>
+      <div class="actions"><a class="button" href="demo.html">试着整理 24 张截图 <span aria-hidden="true">↗</span></a><a class="play" id="play" href="media/neat-freak.mp4"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 7.5 17 12 10 16.5Z" fill="currentColor"/></svg>看 32 秒介绍</a></div>
+      <p class="boundary">在线只用虚构数据。整理自己的文件需在 Mac 上<a href="#start">安装技能</a>。</p>
     </div>
     <img class="mascot" fetchpriority="high" src="media/mascot.webp" width="1402" height="1122" alt="蓝色毛绒文件夹抬眼看着最后一张灯塔照片归位">
   </section>
   <section class="demo frame">
     <div class="scene">
       <div><small>海岛短片　/　示例数据</small><h2>剪完片子，桌面还剩 32 项。</h2></div>
-      <p>原片、缓存、交付版，名字这么像，该动哪一份？<br>点进报告，试着给这 24 张截图找个家。</p>
+      <p>18.60 GiB 的原片还要用，4.20 GiB 的缓存可以重建。<br>确认清理对象之前，先把 24 张截图收起来。</p>
     </div>
     <a class="window" href="demo.html" aria-label="进入海岛短片示例，试试一键归类">
       <img src="media/report.png" width="2880" height="1464" alt="海岛短片的模拟报告。原始素材占 18.60 GiB，另有 24 张截图可以归类。">
@@ -57,7 +58,7 @@
     <div class="frame">
       <img src="media/folder.svg" width="76" alt="">
       <h2>从你的桌面开始。</h2>
-      <p>在 Mac 上安装 Neat Freak 1.9 或更新版本后，把这句话发给你的 AI 助手。</p>
+      <p>用 Codex 或 Claude Code 安装 Neat Freak 后，把这句话发给助手。体检只读你指定的目录。</p>
       <div class="prompt"><p id="prompt">用 Neat Freak 体检我的桌面和下载目录，先找占空间最大的项目，再把数量最多的散文件分组。给我一份可操作的报告，先别动文件。</p><button class="button" id="copy">复制指令</button></div>
       <details><summary>查看安装方法</summary>
       <p>使用 Codex 时，可将包含 <code>scripts/files.py</code> 的完整技能文件夹放入 <code>~/.codex/skills/neat-freak</code>。需要 Python 3.9 或更新版本。也可以通过 Git 安装。已有同名技能时先检查本地改动。</p>

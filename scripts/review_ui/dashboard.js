@@ -233,6 +233,21 @@ const others = [
   ['past', '不在原位', (x) => x.missing],
 ];
 const colors = ['#007aff', '#5ac8fa', '#38bbad', '#ff9f0a', '#ff6b62', '#d5d5da'];
+// Keep unselected suggestions out of the user's actual plan.
+function desktopEstimate(count, planned, possible, hasPlan) {
+  const afterPlan = Math.max(0, count - planned);
+  const afterSuggestions = Math.max(0, afterPlan - possible);
+  if (!hasPlan && possible) {
+    return { label: '按归类建议预计', remaining: afterSuggestions, note: `建议归类 ${possible} 项，尚未选择` };
+  }
+  return {
+    label: hasPlan ? '按当前方案预计' : '当前数量',
+    remaining: afterPlan,
+    note: possible
+      ? `再归类 ${possible} 项可剩 ${afterSuggestions} 项`
+      : planned ? `已安排移出 ${planned} 项` : '暂无归类建议',
+  };
+}
 function drawOverview() {
   const n = plan.size;
   $('#counter').textContent = num(n);
@@ -253,10 +268,9 @@ function drawOverview() {
       return `<circle cx="60" cy="60" r="51" pathLength="100" stroke="${i ? colors[i] : 'url(#ocean)'}" stroke-dasharray="${Math.max(length - 0.5, length * 0.75)} 100" stroke-dashoffset="${-offset}" data-cmd="slice" data-id="${i}"><title>${esc(g.label)} · ${size(g.bytes)}</title></circle>`;
     })
     .join('');
-  const grouped = folders.map((g) => available(g.rows).length).filter(Boolean);
-  const possible = grouped.reduce((a, b) => a + b, 0),
-    planned = desktopPlanned();
-  const remains = Math.max(0, desktop.count - planned - possible);
+  const possible = folders.reduce((sum, g) => sum + available(g.rows).length, 0);
+  const planned = desktopPlanned();
+  const estimate = desktopEstimate(desktop.count, planned, possible, n > 0);
   const count = Math.min(36, desktop.count);
   const dots = Array.from(
     { length: count },
@@ -297,9 +311,9 @@ function drawOverview() {
  <button data-cmd="slice" data-id="0" class="subject">${esc(largest?.label || '暂无项目')}</button>
  </div><div class="shortcuts"></div></div>
  <div class="panel"><button aria-label="查看可归类的资料" class="dots" data-cmd="filter" data-id="archive">${dots}</button>
- <div class="facts"><div class="overline">${esc(desktop.label)}图标 <span> / 整理后预计</span></div>
- <div class="metric"><strong>${num(desktop.count)}</strong>${icon('arrow')}<strong>${num(remains)}</strong></div>
- ${button('filter', possible ? `${grouped.length} 组可归类${planned ? '，已安排 ' + planned + ' 项' : ''}` : planned ? `已安排 ${planned} 项` : '暂无归类建议', 'subject', 'archive')}</div>
+ <div class="facts"><div class="overline">${esc(desktop.label)}图标 <span> / ${estimate.label}</span></div>
+ <div class="metric"><strong>${num(desktop.count)}</strong>${estimate.remaining === desktop.count ? '' : icon('arrow') + '<strong>' + num(estimate.remaining) + '</strong>'}</div>
+ ${possible ? button('filter', estimate.note, 'subject', 'archive') : '<span class="subject">' + estimate.note + '</span>'}</div>
  <div class="shortcuts">${archive}</div></div>
  </div>
  <div class="wrap hints"><details><summary>空间分布${icon('down')}</summary><div class="legend">${legend || '暂无统计'}</div></details>
@@ -410,20 +424,20 @@ function syncDecision(key, rows) {
   }
   extra.textContent = mark?.extra || '';
 }
+function cleanupShortcut(rows) {
+  const scope = selected.size ? '所选' : view !== 'all' || query ? '筛选内' : '可清理';
+  const title = rows.length === 1 ? name(rows[0]) : `${scope} ${num(rows.length)} 项`;
+  const target = `<span class="cleanTarget">${esc(title)}</span>`;
+  const label = `<span>${size(uniqueSum(rows))} 加入清理方案${icon('right')}</span>`;
+  return button('quick', target + label, 'shortcut cleanupOption');
+}
 function syncPicks() {
   for (const [key, rows] of cards) syncDecision(key, rows);
   const candidates = cleanScope().filter(cleanable);
   const tool = $('#overview .shortcuts');
   if (tool)
     tool.innerHTML = candidates.length
-      ? button(
-          'quick',
-          (selected.size ? '清理所选 ' : view !== 'all' || query ? '清理筛选内 ' : '一键清理 ') +
-            candidates.length +
-            ' 项' +
-            icon('right'),
-          'shortcut',
-        )
+      ? cleanupShortcut(candidates)
       : space.length
         ? button('slice', '查看最大项' + icon('right'), 'shortcut', '0')
         : '';
